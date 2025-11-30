@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Convertisseur Vidéo FFmpeg</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState } = React;
+
+        function VideoConverter() {
+          const [file, setFile] = useState(null);
+          const [outputFormat, setOutputFormat] = useState('mp4');
+          const [videoCodec, setVideoCodec] = useState('libx264');
+          const [audioCodec, setAudioCodec] = useState('aac');
+          const [quality, setQuality] = useState('medium');
+          const [cpuLimit, setCpuLimit] = useState('70');
+
+          const qualityPresets = {
+            high: { crf: '18', bitrate: '5000k' },
+            medium: { crf: '23', bitrate: '2500k' },
+            low: { crf: '28', bitrate: '1000k' }
+          };
+
+          const handleFileSelect = (e) => {
+            const selectedFile = e.target.files[0];
+            if (selectedFile) {
+              setFile(selectedFile);
+            }
+          };
+
+          const getFFmpegCommand = () => {
+            if (!file) return '';
+            
+            const preset = qualityPresets[quality];
+            const maxThreads = 14;
+            const threads = Math.max(1, Math.round((maxThreads * parseInt(cpuLimit)) / 100));
+            
+            let cmd = `start /low ffmpeg -i "${file.name}" -threads ${threads} `;
+            
+            if (videoCodec === 'copy') {
+              cmd += `-c:v copy `;
+            } else {
+              cmd += `-c:v ${videoCodec} `;
+              if (videoCodec.includes('264') || videoCodec.includes('265')) {
+                cmd += `-crf ${preset.crf} -preset medium `;
+              } else {
+                cmd += `-b:v ${preset.bitrate} `;
+              }
+            }
+            
+            if (audioCodec === 'copy') {
+              cmd += `-c:a copy `;
+            } else {
+              cmd += `-c:a ${audioCodec} -b:a 192k `;
+            }
+            
+            cmd += `output.${outputFormat}`;
+            return cmd;
+          };
+
+          const copyToClipboard = () => {
+            const cmd = getFFmpegCommand();
+            navigator.clipboard.writeText(cmd).then(() => {
+              alert('Commande copiée dans le presse-papier !');
+            });
+          };
+
+          return (
+            <div className="min-h-screen bg-gradient-to-br from-purple-900 via-indigo-900 to-blue-900 p-6">
+              <div className="max-w-4xl mx-auto">
+                <div className="bg-white/10 backdrop-blur-lg rounded-2xl shadow-2xl p-8 border border-white/20">
+                  <div className="text-center mb-8">
+                    <h1 className="text-4xl font-bold text-white mb-2">Convertisseur Vidéo Pro</h1>
+                    <p className="text-purple-200">Générateur de commandes FFmpeg - Sans limite de taille</p>
+                  </div>
+
+                  <div className="mb-8">
+                    <label className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-purple-300 rounded-xl cursor-pointer hover:border-purple-400 transition-all bg-white/5 hover:bg-white/10">
+                      <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                        <svg className="w-16 h-16 text-purple-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                        <p className="mb-2 text-lg text-white font-semibold">
+                          {file ? file.name : 'Cliquez pour sélectionner un fichier'}
+                        </p>
+                        <p className="text-sm text-purple-200">
+                          {file ? `Taille: ${(file.size / (1024 * 1024 * 1024)).toFixed(2)} GB` : 'MKV, AVI, MOV, MP4, etc. (Aucune limite de taille)'}
+                        </p>
+                      </div>
+                      <input type="file" className="hidden" accept="video/*" onChange={handleFileSelect} />
+                    </label>
+                  </div>
+
+                  <div className="grid md:grid-cols-2 gap-6 mb-8">
+                    <div>
+                      <label className="text-white font-semibold mb-2 block">Format de sortie</label>
+                      <select value={outputFormat} onChange={(e) => setOutputFormat(e.target.value)} className="w-full bg-white/10 border border-purple-300 text-white rounded-lg px-4 py-3 focus:outline-none focus:border-purple-400">
+                        <option value="mp4">MP4</option>
+                        <option value="mkv">MKV</option>
+                        <option value="avi">AVI</option>
+                        <option value="mov">MOV</option>
+                        <option value="webm">WebM</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-white font-semibold mb-2 block">Codec Vidéo</label>
+                      <select value={videoCodec} onChange={(e) => setVideoCodec(e.target.value)} className="w-full bg-white/10 border border-purple-300 text-white rounded-lg px-4 py-3 focus:outline-none focus:border-purple-400">
+                        <option value="libx264">H.264 (x264) - Standard</option>
+                        <option value="libx265">H.265 (x265) - Haute compression</option>
+                        <option value="libvpx-vp9">VP9 - Pour WebM</option>
+                        <option value="copy">Copie (sans réencodage)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-white font-semibold mb-2 block">Codec Audio</label>
+                      <select value={audioCodec} onChange={(e) => setAudioCodec(e.target.value)} className="w-full bg-white/10 border border-purple-300 text-white rounded-lg px-4 py-3 focus:outline-none focus:border-purple-400">
+                        <option value="aac">AAC - Standard</option>
+                        <option value="libmp3lame">MP3</option>
+                        <option value="libopus">Opus - Haute qualité</option>
+                        <option value="copy">Copie (sans réencodage)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-white font-semibold mb-2 block">Qualité</label>
+                      <select value={quality} onChange={(e) => setQuality(e.target.value)} className="w-full bg-white/10 border border-purple-300 text-white rounded-lg px-4 py-3 focus:outline-none focus:border-purple-400">
+                        <option value="high">Haute (Gros fichier)</option>
+                        <option value="medium">Moyenne (Équilibré)</option>
+                        <option value="low">Basse (Petit fichier)</option>
+                      </select>
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="text-white font-semibold mb-2 block">
+                        Utilisation CPU Max: {cpuLimit}%
+                      </label>
+                      <input type="range" min="10" max="100" step="10" value={cpuLimit} onChange={(e) => setCpuLimit(e.target.value)} className="w-full h-3 bg-white/10 rounded-lg appearance-none cursor-pointer accent-purple-500" />
+                      <div className="flex justify-between text-xs text-purple-200 mt-1">
+                        <span>10% (Lent)</span>
+                        <span>50%</span>
+                        <span>100% (Rapide)</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {file && (
+                    <div className="mb-6 bg-black/30 rounded-lg p-4 border border-purple-300/30">
+                      <div className="flex justify-between items-start mb-2">
+                        <p className="text-purple-200 text-xs font-semibold">Commande FFmpeg :</p>
+                        <button onClick={copyToClipboard} className="text-purple-300 hover:text-purple-100 text-xs font-semibold flex items-center gap-1">
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                          </svg>
+                          Copier
+                        </button>
+                      </div>
+                      <p className="text-purple-100 text-sm font-mono break-all select-all">
+                        {getFFmpegCommand()}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="mt-8 bg-blue-500/10 border border-blue-400/30 rounded-lg p-4">
+                    <h3 className="text-white font-bold mb-2 flex items-center">
+                      <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      Mode d'emploi
+                    </h3>
+                    <ol className="text-purple-200 text-sm space-y-2 ml-6 list-decimal">
+                      <li>Sélectionnez votre fichier vidéo</li>
+                      <li>Configurez les paramètres de conversion</li>
+                      <li>Cliquez sur "Copier" pour copier la commande</li>
+                      <li>Ouvrez un terminal dans le dossier de votre vidéo (Shift + Clic droit → "Ouvrir PowerShell ici")</li>
+                      <li>Collez et exécutez la commande</li>
+                    </ol>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        ReactDOM.render(<VideoConverter />, document.getElementById('root'));
+    </script>
+</body>
+</html>
